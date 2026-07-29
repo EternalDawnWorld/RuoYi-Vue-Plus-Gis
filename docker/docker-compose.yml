@@ -1,0 +1,49 @@
+# RuoYi-Vue-Plus-Gis 后端部署
+#
+# 用公共 JDK8 镜像 + 挂载卷的方式运行，jar 和配置都在宿主机上，改哪个都不用重新构建镜像。
+# PostgreSQL(PostGIS) 与 Redis 使用外部已有实例，连接信息在 docker/config/application-prod.yml。
+#
+# 目录约定：
+#   docker/jar/ruoyi-admin.jar          程序包（部署时放进来）
+#   docker/config/application-prod.yml  部署环境配置（覆盖 jar 内同名文件）
+#   docker/logs/                        日志输出
+#
+# 首次部署：
+#   mvn clean package -P prod -DskipTests
+#   cp ruoyi-admin/target/ruoyi-admin.jar docker/jar/
+#   docker compose up -d
+#
+# 之后换 jar：  cp ruoyi-admin/target/ruoyi-admin.jar docker/jar/ && docker compose restart
+# 之后改配置：  编辑 docker/config/application-prod.yml && docker compose restart
+
+services:
+  ruoyi-gis:
+    container_name: ruoyi-gis
+    image: openjdk:8
+    restart: always
+    working_dir: /ruoyi-gis
+    ports:
+      - "8080:8080"
+    environment:
+      # 时区上海
+      TZ: Asia/Shanghai
+    volumes:
+      - ./jar/:/ruoyi-gis/jar/:ro
+      - ./config/:/ruoyi-gis/config/:ro
+      # logback-plus.xml 写到工作目录下的 ./logs
+      - ./logs/:/ruoyi-gis/logs/
+    entrypoint:
+      - java
+      - -Duser.timezone=GMT+08
+      - -Djava.security.egd=file:/dev/./urandom
+      - -Dspring.profiles.active=prod
+      # additional-location 而非 location：保留 jar 内的 application.yml 默认值，
+      # 外置文件只需要写要覆盖的项；换成 location 的话外置目录必须是一份完整配置。
+      # 结尾的斜杠不能省，Spring Boot 靠它判断这是目录而不是单个文件。
+      - -Dspring.config.additional-location=file:/ruoyi-gis/config/
+      - -Xms512m
+      - -Xmx1024m
+      - -XX:+UseG1GC
+      - -jar
+      - /ruoyi-gis/jar/ruoyi-admin.jar
+      - --server.port=8080

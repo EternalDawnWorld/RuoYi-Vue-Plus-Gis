@@ -1,0 +1,40 @@
+# 容器部署配置，挂载到 /app/config/，由 -Dspring.config.additional-location 加载。
+#
+# 只写与部署环境相关的项即可，其余配置继续沿用 jar 内的 application.yml / application-prod.yml；
+# 同名属性以本文件为准（外置配置优先级高于 classpath）。
+# 改完执行 docker compose restart ruoyi-admin 生效，不需要重新打包，也不需要重新构建镜像。
+
+--- # 监控中心配置
+spring.boot.admin.client:
+  # 增加客户端开关
+  enabled: false
+
+--- # xxl-job 配置
+xxl.job:
+  # 执行器开关
+  enabled: false
+
+--- # 数据源配置：主库 PostgreSQL + PostGIS
+# jar 内的 application-prod.yml 主库仍是 RuoYi 原版的 MySQL 配置，这里连驱动一起覆盖
+spring:
+  datasource:
+    dynamic:
+      # 性能分析插件，有性能损耗，生产保持 false
+      p6spy: false
+      datasource:
+        master:
+          driverClassName: org.postgresql.Driver
+          url: jdbc:postgresql://127.0.0.1:5432/ruoyi-gis?useUnicode=true&characterEncoding=utf8&useSSL=true&autoReconnect=true&reWriteBatchedInserts=true
+          username: root
+          password: root
+
+--- # redis 单机配置
+spring:
+  redis:
+    host: 127.0.0.1
+    port: 6379
+    database: 0
+    # 没有密码时把下面这行删掉，留空会让 Redisson 发一条空 AUTH 命令导致握手失败
+    password: root
+    timeout: 10s
+    ssl: false
